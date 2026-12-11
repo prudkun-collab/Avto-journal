@@ -1,0 +1,2191 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  
+  <!-- iOS PWA Налаштування для повноекранного режиму на iPhone -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="АвтоЖурнал">
+  <meta name="theme-color" content="#0B0F19">
+  
+  <!-- Динамічна іконка для екрану "Домой" на iPhone (SVG через data URI) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23111827'/%3E%3Ccircle cx='90' cy='90' r='62' fill='none' stroke='%233B82F6' stroke-width='10'/%3E%3Cpath d='M52 108 L64 72 Q68 62 78 62 L102 62 Q112 62 116 72 L128 108 Z' fill='%23F59E0B'/%3E%3Ccircle cx='66' cy='112' r='10' fill='%23F9FAFB'/%3E%3Ccircle cx='114' cy='112' r='10' fill='%23F9FAFB'/%3E%3C/svg%3E">
+
+  <title>Бортовий журнал авто</title>
+
+  <style>
+    /* ==========================================================================
+       ЗМІННІ ТЕМИ ТА БАЗОВІ СТИЛІ (iOS DARK / LIGHT)
+       ========================================================================== */
+    :root {
+      --bg-primary: #0B0F19;
+      --bg-secondary: #131B2E;
+      --bg-tertiary: #1C263E;
+      --bg-glass: rgba(19, 27, 46, 0.85);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --accent-blue: #3B82F6;
+      --accent-blue-glow: rgba(59, 130, 246, 0.25);
+      --accent-amber: #F59E0B;
+      --accent-green: #10B981;
+      --accent-purple: #8B5CF6;
+      --accent-red: #EF4444;
+      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --safe-top: env(safe-area-inset-top, 20px);
+      --safe-bottom: env(safe-area-inset-bottom, 20px);
+    }
+
+    body.light-theme {
+      --bg-primary: #F1F5F9;
+      --bg-secondary: #FFFFFF;
+      --bg-tertiary: #E2E8F0;
+      --bg-glass: rgba(255, 255, 255, 0.88);
+      --border-color: rgba(15, 23, 42, 0.08);
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --accent-blue: #2563EB;
+      --accent-blue-glow: rgba(37, 99, 235, 0.18);
+      --shadow-card: 0 6px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html, body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Контейнер додатку з урахуванням вирізу iPhone (Dynamic Island / Notch) */
+    .app-shell {
+      max-width: 540px;
+      margin: 0 auto;
+      padding-top: calc(var(--safe-top) + 12px);
+      padding-bottom: calc(var(--safe-bottom) + 96px);
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+
+    /* ==========================================================================
+       ШАПКА ПРОФІЛЮ АВТО ТА ОДОМЕТРА
+       ========================================================================== */
+    .header-card {
+      background: linear-gradient(145deg, var(--bg-secondary), var(--bg-tertiary));
+      border: 1px solid var(--border-color);
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .car-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .car-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent-blue), #1D4ED8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px var(--accent-blue-glow);
+    }
+
+    .car-name {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .car-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Блок поточного одометра */
+    .odometer-box {
+      margin-top: 16px;
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid var(--border-color);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    body.light-theme .odometer-box {
+      background: rgba(15, 23, 42, 0.04);
+    }
+
+    .odo-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .odo-value {
+      font-size: 26px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+      margin-top: 2px;
+    }
+
+    .odo-value span {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-left: 3px;
+    }
+
+    .btn-quick-odo {
+      background: var(--accent-blue);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px var(--accent-blue-glow);
+      transition: transform 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-quick-odo:active {
+      transform: scale(0.95);
+    }
+
+    /* ==========================================================================
+       ВКЛАДКИ НАВІГАЦІЇ (ОГЛЯД / НАГАДУВАННЯ / НАЛАШТУВАННЯ)
+       ========================================================================== */
+    .segmented-control {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 4px;
+      margin-bottom: 16px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 10px 8px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    }
+
+    /* ==========================================================================
+       КАРТКА СТАТИСТИКИ ПРОБІГУ ТА ВИТРАТ
+       ========================================================================== */
+    .section-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 22px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Сітка пробігу: Тиждень / Місяць / Рік / Загалом */
+    .mileage-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-tile {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+
+    .stat-tile-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .stat-tile-val {
+      font-size: 19px;
+      font-weight: 800;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .stat-tile-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Вибір періоду витрат */
+    .period-pills {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-tertiary);
+      padding: 3px;
+      border-radius: 10px;
+    }
+
+    .period-pill {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .period-pill.active {
+      background: var(--accent-blue);
+      color: #fff;
+    }
+
+    .expense-total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin: 12px 0;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .expense-big {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--accent-amber);
+    }
+
+    .consumption-badge {
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--accent-green);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 10px;
+    }
+
+    /* Смужка розподілу витрат */
+    .expense-bar {
+      height: 10px;
+      border-radius: 99px;
+      background: var(--bg-tertiary);
+      overflow: hidden;
+      display: flex;
+      gap: 2px;
+      margin-bottom: 12px;
+    }
+
+    .bar-seg {
+      height: 100%;
+      transition: width 0.35s ease;
+    }
+
+    .expense-legend {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.02);
+      padding: 6px 8px;
+      border-radius: 10px;
+    }
+
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .legend-val {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       НАГАДУВАННЯ ПО ПРОБІГУ (РЕГЛАМЕНТ ТО)
+       ========================================================================== */
+    .reminder-card {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+    }
+
+    .reminder-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .reminder-name {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .reminder-status {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+
+    .status-ok { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); }
+    .status-warn { background: rgba(245, 158, 11, 0.18); color: var(--accent-amber); }
+    .status-danger { background: rgba(239, 68, 68, 0.18); color: var(--accent-red); }
+
+    .progress-track {
+      height: 8px;
+      background: rgba(0, 0, 0, 0.28);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.3s ease;
+    }
+
+    .reminder-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    /* ==========================================================================
+       ІСТОРІЯ ПОДІЙ ТА ФІЛЬТРИ
+       ========================================================================== */
+    .search-box {
+      position: relative;
+      margin-bottom: 12px;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 12px 14px 12px 38px;
+      color: var(--text-primary);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .filter-chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+
+    .filter-chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      padding: 8px 13px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .chip.active {
+      background: var(--accent-blue);
+      color: #fff;
+      border-color: var(--accent-blue);
+    }
+
+    /* Картка запису в історії */
+    .log-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 10px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      transition: transform 0.15s ease;
+    }
+
+    .log-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .cat-fuel { background: rgba(245, 158, 11, 0.16); color: var(--accent-amber); }
+    .cat-part { background: rgba(59, 130, 246, 0.16); color: var(--accent-blue); }
+    .cat-service { background: rgba(16, 185, 129, 0.16); color: var(--accent-green); }
+    .cat-other { background: rgba(139, 92, 246, 0.16); color: var(--accent-purple); }
+    .cat-odo { background: rgba(148, 163, 184, 0.16); color: var(--text-secondary); }
+
+    .log-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .log-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .log-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .log-cost {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-primary);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .log-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .log-tag {
+      background: var(--bg-tertiary);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    .log-notes {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+      line-height: 1.4;
+      background: rgba(0, 0, 0, 0.15);
+      padding: 7px 10px;
+      border-radius: 10px;
+    }
+
+    body.light-theme .log-notes {
+      background: rgba(15, 23, 42, 0.04);
+    }
+
+    .log-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .text-action-btn {
+      background: none;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+
+    .text-action-btn.edit:hover { color: var(--accent-blue); }
+    .text-action-btn.del:hover { color: var(--accent-red); }
+
+    /* ==========================================================================
+       НИЖНЯ ПАНЕЛЬ З ВЕЛИКОЮ КНОПКОЮ "+" (iOS FAB BAR)
+       ========================================================================== */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 20px calc(var(--safe-bottom) + 10px);
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: center;
+      z-index: 40;
+    }
+
+    .fab-add-btn {
+      width: 100%;
+      max-width: 500px;
+      background: linear-gradient(135deg, var(--accent-blue), #2563EB);
+      color: #fff;
+      border: none;
+      border-radius: 18px;
+      padding: 15px 20px;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px var(--accent-blue-glow);
+      transition: transform 0.15s ease;
+    }
+
+    .fab-add-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ==========================================================================
+       МОДАЛЬНІ ВІКНА (BOTTOM SHEET ДЛЯ IPHONE)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 100;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .bottom-sheet {
+      width: 100%;
+      max-width: 540px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--bg-secondary);
+      border-top-left-radius: 28px;
+      border-top-right-radius: 28px;
+      border-top: 1px solid var(--border-color);
+      padding: 12px 20px calc(var(--safe-bottom) + 24px);
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
+      animation: slideUp 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 5px;
+      border-radius: 99px;
+      background: var(--text-muted);
+      opacity: 0.4;
+      margin: 0 auto 14px;
+    }
+
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .sheet-title {
+      font-size: 19px;
+      font-weight: 800;
+    }
+
+    .close-sheet-btn {
+      background: var(--bg-tertiary);
+      border: none;
+      color: var(--text-secondary);
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    /* Вибір типу події у формі */
+    .cat-selector {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .cat-option {
+      background: var(--bg-tertiary);
+      border: 2px solid transparent;
+      border-radius: 14px;
+      padding: 10px 4px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .cat-option.active {
+      border-color: var(--accent-blue);
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    .cat-option-emoji {
+      font-size: 20px;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .cat-option-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Поля форми */
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: var(--text-primary);
+      font-size: 16px; /* 16px запобігає авто-зуму в Safari на iPhone */
+      outline: none;
+    }
+
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-tertiary);
+      padding: 12px 14px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+
+    .switch {
+      position: relative;
+      width: 48px;
+      height: 28px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #475569;
+      border-radius: 34px;
+      transition: .25s;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      border-radius: 50%;
+      transition: .25s;
+    }
+
+    input:checked + .slider {
+      background-color: var(--accent-green);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent-blue);
+      color: #fff;
+      border: none;
+      border-radius: 16px;
+      padding: 15px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 13px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: var(--accent-red);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    /* Сповіщення (Toast) замість alert() */
+    .toast {
+      position: fixed;
+      top: calc(var(--safe-top) + 10px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-100px);
+      background: #1E293B;
+      color: #F8FAFC;
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 12px 18px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      z-index: 999;
+      transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Банер підказки встановлення на iPhone */
+    .ios-install-banner {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.16), rgba(245, 158, 11, 0.12));
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .hidden { display: none !important; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Сповіщення (Toast) -->
+  <div id="toast" class="toast">Збережено</div>
+
+  <div class="app-shell">
+    
+    <!-- Підказка додавання на екран iPhone (показується в Safari, якщо ще не PWA) -->
+    <div id="iosBanner" class="ios-install-banner hidden">
+      <div>
+        <strong>📲 Встановіть як додаток на iPhone:</strong><br>
+        Натисніть кнопку <strong>«Поділитися»</strong> внизу Safari та оберіть <strong>«На початковий екран»</strong>.
+      </div>
+      <button onclick="dismissBanner()" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;">✕</button>
+    </div>
+
+    <!-- Шапка автомобіля та поточного одометра -->
+    <header class="header-card">
+      <div class="header-top">
+        <div class="car-title-wrap" onclick="openCarModal()">
+          <div class="car-avatar">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/>
+              <circle cx="7" cy="17" r="2"/>
+              <path d="M9 17h6"/>
+              <circle cx="17" cy="17" r="2"/>
+            </svg>
+          </div>
+          <div>
+            <div class="car-name">
+              <span id="displayCarName">Мій автомобіль</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            </div>
+            <div class="car-sub" id="displayCarDetails">Бензин / Газ • Натисніть, щоб змінити</div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button class="icon-btn" onclick="toggleTheme()" title="Змінити тему" aria-label="Змінити тему">
+            <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="odometer-box">
+        <div>
+          <div class="odo-label">Поточний одометр</div>
+          <div class="odo-value" id="displayOdometer">145 280<span>км</span></div>
+        </div>
+        <button class="btn-quick-odo" onclick="openOdoModal()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          Пробіг
+        </button>
+      </div>
+    </header>
+
+    <!-- Навігаційні вкладки -->
+    <nav class="segmented-control">
+      <button class="seg-btn active" data-tab="dashboard" onclick="switchTab('dashboard', this)">Журнал і пробіг</button>
+      <button class="seg-btn" data-tab="reminders" onclick="switchTab('reminders', this)">Регламент ТО</button>
+      <button class="seg-btn" data-tab="settings" onclick="switchTab('settings', this)">Резерв / Дані</button>
+    </nav>
+
+    <!-- ========================================================================
+         ВКЛАДКА 1: СТАТИСТИКА ПРОБІГУ, ВИТРАТ ТА ІСТОРІЯ ПОДІЙ
+         ======================================================================== -->
+    <main id="tab-dashboard">
+      
+      <!-- Статистика пробігу -->
+      <section class="section-card">
+        <div class="section-header">
+          <div class="section-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-blue)" stroke-width="2.2"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
+            Статистика пробігу
+          </div>
+          <span style="font-size:11px; color:var(--text-muted);">За одометром</span>
+        </div>
+
+        <div class="mileage-grid">
+          <div class="stat-tile">
+            <div class="stat-tile-label">За тиждень (7 дн.)</div>
+            <div class="stat-tile-val" id="statWeekKm">0 км</div>
+            <div class="stat-tile-sub" id="statWeekAvg">~0 км/день</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">За місяць (30 дн.)</div>
+            <div class="stat-tile-val" id="statMonthKm">0 км</div>
+            <div class="stat-tile-sub" id="statMonthAvg">~0 км/день</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">За рік (365 дн.)</div>
+            <div class="stat-tile-val" id="statYearKm">0 км</div>
+            <div class="stat-tile-sub" id="statYearAvg">~0 км/міс</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">Відстежено всього</div>
+            <div class="stat-tile-val" id="statTotalTrackedKm">0 км</div>
+            <div class="stat-tile-sub" id="statRecordsCount">0 записів</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Статистика витрат та середньої витрати палива -->
+      <section class="section-card">
+        <div class="section-header">
+          <div class="section-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-amber)" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
+            Витрати на авто
+          </div>
+          <div class="period-pills">
+            <button class="period-pill" onclick="setExpensePeriod('week', this)">Тиждень</button>
+            <button class="period-pill active" onclick="setExpensePeriod('month', this)">Місяць</button>
+            <button class="period-pill" onclick="setExpensePeriod('year', this)">Рік</button>
+            <button class="period-pill" onclick="setExpensePeriod('all', this)">Усі</button>
+          </div>
+        </div>
+
+        <div class="expense-total-row">
+          <div>
+            <div style="font-size:11px; color:var(--text-secondary);">Загальні витрати</div>
+            <div class="expense-big" id="expenseTotalSum">0 грн</div>
+          </div>
+          <div class="consumption-badge" id="avgConsumptionBadge" title="Розраховується за заправками">
+            ⛽ — л/100 км
+          </div>
+        </div>
+
+        <div class="expense-bar" id="expenseBar">
+          <div class="bar-seg" style="width:25%; background:var(--accent-amber);"></div>
+          <div class="bar-seg" style="width:25%; background:var(--accent-blue);"></div>
+          <div class="bar-seg" style="width:25%; background:var(--accent-green);"></div>
+          <div class="bar-seg" style="width:25%; background:var(--accent-purple);"></div>
+        </div>
+
+        <div class="expense-legend">
+          <div class="legend-item">
+            <span class="legend-left"><span class="dot" style="background:var(--accent-amber)"></span>Паливо</span>
+            <span class="legend-val" id="expFuel">0 грн</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-left"><span class="dot" style="background:var(--accent-blue)"></span>Деталі/Ремонт</span>
+            <span class="legend-val" id="expPart">0 грн</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-left"><span class="dot" style="background:var(--accent-green)"></span>ТО/Профілакт.</span>
+            <span class="legend-val" id="expService">0 грн</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-left"><span class="dot" style="background:var(--accent-purple)"></span>Інше</span>
+            <span class="legend-val" id="expOther">0 грн</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Пошук та фільтри історії -->
+      <div class="search-box">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="searchInput" class="search-input" placeholder="Пошук за назвою, деталлю, артикулом..." oninput="renderLogs()">
+      </div>
+
+      <div class="filter-chips">
+        <button class="chip active" onclick="setCategoryFilter('all', this)">Усі записи</button>
+        <button class="chip" onclick="setCategoryFilter('fuel', this)">⛽ Заправки</button>
+        <button class="chip" onclick="setCategoryFilter('part', this)">🔧 Деталі</button>
+        <button class="chip" onclick="setCategoryFilter('service', this)">🛠️ ТО</button>
+        <button class="chip" onclick="setCategoryFilter('other', this)">📝 Інше</button>
+        <button class="chip" onclick="setCategoryFilter('odo', this)">📍 Пробіг</button>
+      </div>
+
+      <!-- Список записів -->
+      <div id="logsContainer"></div>
+    </main>
+
+    <!-- ========================================================================
+         ВКЛАДКА 2: РЕГЛАМЕНТ ТО ТА НАГАДУВАННЯ ПО ПРОБІГУ
+         ======================================================================== -->
+    <section id="tab-reminders" class="hidden">
+      <div class="section-card">
+        <div class="section-header">
+          <div class="section-title">🛠️ Контроль інтервалів ТО</div>
+          <button class="btn-quick-odo" style="padding:7px 11px; font-size:12px;" onclick="openReminderModal()">+ Додати</button>
+        </div>
+        <p style="font-size:12px; color:var(--text-secondary); margin-bottom:14px;">
+          Автоматично відраховує залишок кілометрів від поточного одометра (<strong id="remCurrentOdo">0</strong> км).
+        </p>
+        <div id="remindersList"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         ВКЛАДКА 3: НАЛАШТУВАННЯ ТА РЕЗЕРВНЕ КОПІЮВАННЯ
+         ======================================================================== -->
+    <section id="tab-settings" class="hidden">
+      <div class="section-card">
+        <div class="section-title" style="margin-bottom:12px;">💾 Збереження та перенесення даних</div>
+        <p style="font-size:13px; color:var(--text-secondary); line-height:1.45; margin-bottom:14px;">
+          Усі записи зберігаються локально в пам'яті вашого iPhone і працюють без інтернету. Рекомендуємо періодично зберігати резервну копію файлу.
+        </p>
+
+        <button class="btn-secondary" onclick="exportBackup()">
+          📤 Експортувати резервну копію (JSON)
+        </button>
+
+        <button class="btn-secondary" onclick="document.getElementById('importFile').click()">
+          📥 Відновити з файлу (Імпорт JSON)
+        </button>
+        <input type="file" id="importFile" accept=".json" class="hidden" onchange="importBackup(event)">
+
+        <hr style="border:none; border-top:1px solid var(--border-color); margin:16px 0;">
+
+        <button class="btn-secondary btn-danger" onclick="clearDemoOrAllData()">
+          🗑️ Очистити всі записи (почати з нуля)
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Нижня фіксована кнопка додавання запису -->
+  <div class="bottom-bar">
+    <button class="fab-add-btn" onclick="openRecordModal()">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      Додати запис в журнал
+    </button>
+  </div>
+
+  <!-- ==========================================================================
+       МОДАЛЬНЕ ВІКНО 1: ДОДАТИ / РЕДАГУВАТИ ЗАПИС В ЖУРНАЛ
+       ========================================================================== -->
+  <div id="recordModal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'recordModal')">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title" id="recordModalTitle">Новий запис</div>
+        <button class="close-sheet-btn" onclick="closeModal('recordModal')">✕</button>
+      </div>
+
+      <input type="hidden" id="editRecordId">
+
+      <!-- Вибір категорії -->
+      <div class="cat-selector" id="catSelector">
+        <div class="cat-option active" data-cat="fuel" onclick="selectRecordCategory('fuel')">
+          <span class="cat-option-emoji">⛽</span>
+          <span class="cat-option-label">Заправка</span>
+        </div>
+        <div class="cat-option" data-cat="part" onclick="selectRecordCategory('part')">
+          <span class="cat-option-emoji">🔧</span>
+          <span class="cat-option-label">Деталі</span>
+        </div>
+        <div class="cat-option" data-cat="service" onclick="selectRecordCategory('service')">
+          <span class="cat-option-emoji">🛠️</span>
+          <span class="cat-option-label">ТО</span>
+        </div>
+        <div class="cat-option" data-cat="other" onclick="selectRecordCategory('other')">
+          <span class="cat-option-emoji">📝</span>
+          <span class="cat-option-label">Інше</span>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Дата</label>
+          <input type="date" id="recDate" class="form-input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Пробіг (км)</label>
+          <input type="number" id="recOdo" class="form-input" placeholder="145300" inputmode="numeric">
+        </div>
+      </div>
+
+      <!-- Поля спеціально для ЗАПРАВКИ -->
+      <div id="fuelFields">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Тип пального</label>
+            <select id="recFuelType" class="form-select">
+              <option value="Бензин А-95">Бензин А-95</option>
+              <option value="Газ (ГБО)">Газ (ГБО)</option>
+              <option value="Дизель">Дизель</option>
+              <option value="Бензин А-92">Бензин А-92</option>
+              <option value="Бензин А-100">Бензин А-100</option>
+              <option value="Електро (кВт·год)">Електро (кВт·год)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Об'єм (літрів)</label>
+            <input type="number" step="0.01" id="recLiters" class="form-input" placeholder="35.5" inputmode="decimal" oninput="autoCalcFuelCost()">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Ціна за літр (грн)</label>
+            <input type="number" step="0.01" id="recPricePerLiter" class="form-input" placeholder="56.90" inputmode="decimal" oninput="autoCalcFuelCost()">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Загальна сума (грн)</label>
+            <input type="number" step="1" id="recCostFuel" class="form-input" placeholder="2020" inputmode="decimal">
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div style="font-size:14px; font-weight:600;">Повний бак (до відстрілу)</div>
+            <div style="font-size:11px; color:var(--text-secondary);">Для точного розрахунку витрати л/100 км</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="recFullTank">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Поля для ДЕТАЛЕЙ, ТО ТА ІНШОГО -->
+      <div id="generalFields" class="hidden">
+        <div class="form-group">
+          <label class="form-label" id="recTitleLabel">Назва деталі або роботи</label>
+          <input type="text" id="recTitle" class="form-input" placeholder="Наприклад: Заміна гальмівних колодок">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" id="recPartCodeLabel">Бренд / Артикул</label>
+            <input type="text" id="recPartCode" class="form-input" placeholder="Bosch 0986494...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Вартість (грн)</label>
+            <input type="number" step="1" id="recCostGeneral" class="form-input" placeholder="1850" inputmode="decimal">
+          </div>
+        </div>
+
+        <!-- Опція оновлення регламенту ТО -->
+        <div id="serviceReminderLink" class="form-group hidden">
+          <label class="form-label">Скинути лічильник нагадування ТО (якщо потрібно)</label>
+          <select id="recLinkedReminder" class="form-select">
+            <option value="">— Не прив'язувати —</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Нотатки (АЗС, СТО, враження, деталі)</label>
+        <textarea id="recNotes" class="form-textarea" rows="2" placeholder="Додаткова інформація..."></textarea>
+      </div>
+
+      <button class="btn-primary" onclick="saveRecord()">Зберегти в журнал</button>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       МОДАЛЬНЕ ВІКНО 2: ШВИДКЕ ОНОВЛЕННЯ ПРОБІГУ
+       ========================================================================== -->
+  <div id="odoModal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'odoModal')">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title">📍 Оновити поточний пробіг</div>
+        <button class="close-sheet-btn" onclick="closeModal('odoModal')">✕</button>
+      </div>
+      <p style="font-size:13px; color:var(--text-secondary); margin-bottom:14px;">
+        Зафіксуйте показник одометра на сьогодні, щоб статистика за тиждень та місяць рахувалась максимально точно.
+      </p>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Дата</label>
+          <input type="date" id="quickOdoDate" class="form-input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Новий пробіг (км)</label>
+          <input type="number" id="quickOdoVal" class="form-input" inputmode="numeric">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Коментар (необов'язково)</label>
+        <input type="text" id="quickOdoNote" class="form-input" placeholder="Наприклад: Поїздка за місто">
+      </div>
+      <button class="btn-primary" onclick="saveQuickOdo()">Оновити пробіг</button>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       МОДАЛЬНЕ ВІКНО 3: НАЛАШТУВАННЯ ПРОФІЛЮ АВТОМОБІЛЯ
+       ========================================================================== -->
+  <div id="carModal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'carModal')">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title">🚘 Профіль автомобіля</div>
+        <button class="close-sheet-btn" onclick="closeModal('carModal')">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Марка та модель авто</label>
+        <input type="text" id="carNameInput" class="form-input" placeholder="Volkswagen Passat B8">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Рік випуску</label>
+          <input type="number" id="carYearInput" class="form-input" placeholder="2017" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Двигун / Паливо</label>
+          <input type="text" id="carEngineInput" class="form-input" placeholder="2.0 TDI / Газ-Бензин">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Держномер або VIN (для зручності замовлення запчастин)</label>
+        <input type="text" id="carVinInput" class="form-input" placeholder="КА 1234 ВВ / WVWZZZ...">
+      </div>
+      <button class="btn-primary" onclick="saveCarProfile()">Зберегти профіль авто</button>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       МОДАЛЬНЕ ВІКНО 4: ДОДАТИ НАГАДУВАННЯ ТО
+       ========================================================================== -->
+  <div id="reminderModal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'reminderModal')">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title">🔔 Новий інтервал ТО</div>
+        <button class="close-sheet-btn" onclick="closeModal('reminderModal')">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Що потрібно обслуговувати</label>
+        <input type="text" id="remTitleInput" class="form-input" placeholder="Наприклад: Заміна мастила в двигуні">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Пробіг останньої заміни (км)</label>
+          <input type="number" id="remLastKmInput" class="form-input" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Інтервал заміни (км)</label>
+          <input type="number" id="remIntervalInput" class="form-input" placeholder="8000" inputmode="numeric">
+        </div>
+      </div>
+      <button class="btn-primary" onclick="saveReminder()">Додати в регламент</button>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       СТАН ДОДАТКУ ТА РОБОТА З LOCALSTORAGE
+       ========================================================================== */
+    const STORAGE_KEY = 'ua_car_logbook_v1';
+
+    // Допоміжна функція для отримання дати у форматі YYYY-MM-DD з відступом у днях
+    function getOffsetDateStr(daysAgo) {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      return d.toISOString().split('T')[0];
+    }
+
+    // Демонстраційні дані українською мовою для миттєвого ознайомлення
+    function getDefaultState() {
+      return {
+        theme: 'dark',
+        car: {
+          name: 'Skoda Octavia A7',
+          year: '2018',
+          engine: '1.6 MPI • Бензин / Газ',
+          vin: 'КА 4820 АІ'
+        },
+        records: [
+          {
+            id: 'rec_1',
+            category: 'fuel',
+            date: getOffsetDateStr(1),
+            odo: 145280,
+            title: 'Заправка • Газ (ГБО)',
+            fuelType: 'Газ (ГБО)',
+            liters: 38.5,
+            pricePerLiter: 34.90,
+            cost: 1344,
+            fullTank: true,
+            partCode: '',
+            notes: 'АЗС ОККО, повний балон до відстрілу'
+          },
+          {
+            id: 'rec_2',
+            category: 'service',
+            date: getOffsetDateStr(6),
+            odo: 144890,
+            title: 'Планове ТО: заміна мастила та фільтрів',
+            fuelType: '',
+            liters: 0,
+            pricePerLiter: 0,
+            cost: 3450,
+            fullTank: false,
+            partCode: 'Motul 5W-30 + Mann',
+            notes: 'Мастило 4.2л, масляний, повітряний та салонний фільтри'
+          },
+          {
+            id: 'rec_3',
+            category: 'part',
+            date: getOffsetDateStr(18),
+            odo: 144120,
+            title: 'Передні гальмівні колодки',
+            fuelType: '',
+            liters: 0,
+            pricePerLiter: 0,
+            cost: 2100,
+            fullTank: false,
+            partCode: 'TRW GDB1956',
+            notes: 'Заміна на СТО + чистка напрямних супортів'
+          },
+          {
+            id: 'rec_4',
+            category: 'fuel',
+            date: getOffsetDateStr(24),
+            odo: 143750,
+            title: 'Заправка • Бензин А-95',
+            fuelType: 'Бензин А-95',
+            liters: 20,
+            pricePerLiter: 56.90,
+            cost: 1138,
+            fullTank: false,
+            partCode: '',
+            notes: 'На прогрів двигуна'
+          },
+          {
+            id: 'rec_5',
+            category: 'other',
+            date: getOffsetDateStr(45),
+            odo: 142500,
+            title: 'Сезонний шиномонтаж та балансування',
+            fuelType: '',
+            liters: 0,
+            pricePerLiter: 0,
+            cost: 950,
+            fullTank: false,
+            partCode: 'R16',
+            notes: 'Перевірено тиск 2.2 атм'
+          }
+        ],
+        reminders: [
+          { id: 'rem_1', title: 'Заміна мастила в двигуні', lastKm: 144890, intervalKm: 8000 },
+          { id: 'rem_2', title: 'ТО газової установки (фільтри ГБО)', lastKm: 138000, intervalKm: 10000 },
+          { id: 'rem_3', title: 'Заміна свічок запалювання', lastKm: 122000, intervalKm: 30000 }
+        ]
+      };
+    }
+
+    let appState = loadState();
+    let currentExpensePeriod = 'month';
+    let currentCategoryFilter = 'all';
+    let selectedRecordCategory = 'fuel';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        return JSON.parse(raw);
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('Помилка збереження в памʼять');
+      }
+    }
+
+    /* ==========================================================================
+       ФОРМАТУВАННЯ ТА ДОПОМІЖНІ ФУНКЦІЇ
+       ========================================================================== */
+    function formatNum(num) {
+      return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    }
+
+    function formatDateUA(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-');
+      const months = ['січ', 'лют', 'бер', 'кві', 'тра', 'чер', 'лип', 'сер', 'вер', 'жов', 'лис', 'гру'];
+      return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]} ${y}`;
+    }
+
+    function getCurrentOdometer() {
+      if (!appState.records.length) return 0;
+      return Math.max(...appState.records.map(r => Number(r.odo) || 0));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    /* ==========================================================================
+       ІНІЦІАЛІЗАЦІЯ ТА ПЕРЕМИКАННЯ ТЕМИ / ВКЛАДОК
+       ========================================================================== */
+    function applyTheme() {
+      if (appState.theme === 'light') {
+        document.body.classList.add('light-theme');
+      } else {
+        document.body.classList.remove('light-theme');
+      }
+    }
+
+    function toggleTheme() {
+      appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+    }
+
+    function switchTab(tabName, btn) {
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById('tab-dashboard').classList.toggle('hidden', tabName !== 'dashboard');
+      document.getElementById('tab-reminders').classList.toggle('hidden', tabName !== 'reminders');
+      document.getElementById('tab-settings').classList.toggle('hidden', tabName !== 'settings');
+
+      if (tabName === 'reminders') renderReminders();
+    }
+
+    // Перевірка чи відкрито в Safari на iPhone (щоб підказати як додати на екран)
+    function checkIosInstallBanner() {
+      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      const isStandalone = window.navigator.standalone === true;
+      const dismissed = localStorage.getItem('ios_banner_dismissed');
+      if (isIos && !isStandalone && !dismissed) {
+        document.getElementById('iosBanner').classList.remove('hidden');
+      }
+    }
+
+    function dismissBanner() {
+      document.getElementById('iosBanner').classList.add('hidden');
+      localStorage.setItem('ios_banner_dismissed', '1');
+    }
+
+    /* ==========================================================================
+       РОЗРАХУНОК ПРОБІГУ (ТИЖДЕНЬ / МІСЯЦЬ / РІК / ЗАГАЛОМ) ТА ВИТРАТ
+       ========================================================================== */
+    function calculateStats() {
+      const records = [...appState.records]
+        .filter(r => Number(r.odo) > 0)
+        .sort((a, b) => new Date(a.date) - new Date(b.date) || a.odo - b.odo);
+
+      const currentOdo = getCurrentOdometer();
+      document.getElementById('displayOdometer').innerHTML = `${formatNum(currentOdo)}<span>км</span>`;
+      document.getElementById('remCurrentOdo').textContent = formatNum(currentOdo);
+
+      // Розрахунок пробігу за періоди (7, 30, 365 днів)
+      function calcDistanceForDays(days) {
+        if (records.length < 2) return 0;
+        const cutoff = new Date();
+        cutoff.setDate(cutoff.getDate() - days);
+        cutoff.setHours(0, 0, 0, 0);
+
+        // Знаходимо базовий пробіг на початку періоду або найближчий запис перед ним
+        const beforeCutoff = records.filter(r => new Date(r.date) <= cutoff);
+        const insidePeriod = records.filter(r => new Date(r.date) > cutoff);
+
+        if (!insidePeriod.length) return 0;
+
+        const startOdo = beforeCutoff.length
+          ? beforeCutoff[beforeCutoff.length - 1].odo
+          : insidePeriod[0].odo;
+
+        const endOdo = insidePeriod[insidePeriod.length - 1].odo;
+        return Math.max(0, endOdo - startOdo);
+      }
+
+      const weekKm = calcDistanceForDays(7);
+      const monthKm = calcDistanceForDays(30);
+      const yearKm = calcDistanceForDays(365);
+      const totalTracked = records.length >= 2
+        ? Math.max(0, records[records.length - 1].odo - records[0].odo)
+        : 0;
+
+      document.getElementById('statWeekKm').textContent = `${formatNum(weekKm)} км`;
+      document.getElementById('statWeekAvg').textContent = `~${formatNum(weekKm / 7)} км/день`;
+
+      document.getElementById('statMonthKm').textContent = `${formatNum(monthKm)} км`;
+      document.getElementById('statMonthAvg').textContent = `~${formatNum(monthKm / 30)} км/день`;
+
+      document.getElementById('statYearKm').textContent = `${formatNum(yearKm)} км`;
+      document.getElementById('statYearAvg').textContent = `~${formatNum(yearKm / 12)} км/міс`;
+
+      document.getElementById('statTotalTrackedKm').textContent = `${formatNum(totalTracked)} км`;
+      document.getElementById('statRecordsCount').textContent = `${appState.records.length} записів`;
+
+      // Розрахунок витрат за обраний період
+      const periodDaysMap = { week: 7, month: 30, year: 365, all: 99999 };
+      const limitDays = periodDaysMap[currentExpensePeriod];
+      const expCutoff = new Date();
+      expCutoff.setDate(expCutoff.getDate() - limitDays);
+      expCutoff.setHours(0, 0, 0, 0);
+
+      let sums = { fuel: 0, part: 0, service: 0, other: 0 };
+      appState.records.forEach(r => {
+        if (currentExpensePeriod === 'all' || new Date(r.date) >= expCutoff) {
+          const cost = Number(r.cost) || 0;
+          if (sums[r.category] !== undefined) {
+            sums[r.category] += cost;
+          }
+        }
+      });
+
+      const totalExp = sums.fuel + sums.part + sums.service + sums.other;
+      document.getElementById('expenseTotalSum').textContent = `${formatNum(totalExp)} грн`;
+      document.getElementById('expFuel').textContent = `${formatNum(sums.fuel)} грн`;
+      document.getElementById('expPart').textContent = `${formatNum(sums.part)} грн`;
+      document.getElementById('expService').textContent = `${formatNum(sums.service)} грн`;
+      document.getElementById('expOther').textContent = `${formatNum(sums.other)} грн`;
+
+      // Оновлення смужки розподілу витрат
+      const bar = document.getElementById('expenseBar');
+      if (totalExp > 0) {
+        bar.innerHTML = `
+          <div class="bar-seg" style="width:${(sums.fuel / totalExp) * 100}%; background:var(--accent-amber);"></div>
+          <div class="bar-seg" style="width:${(sums.part / totalExp) * 100}%; background:var(--accent-blue);"></div>
+          <div class="bar-seg" style="width:${(sums.service / totalExp) * 100}%; background:var(--accent-green);"></div>
+          <div class="bar-seg" style="width:${(sums.other / totalExp) * 100}%; background:var(--accent-purple);"></div>
+        `;
+      } else {
+        bar.innerHTML = `<div class="bar-seg" style="width:100%; background:var(--bg-tertiary);"></div>`;
+      }
+
+      // Розрахунок середньої витрати палива (л/100 км) між заправками
+      const fuelRecs = records.filter(r => r.category === 'fuel' && Number(r.liters) > 0);
+      const badge = document.getElementById('avgConsumptionBadge');
+      if (fuelRecs.length >= 2) {
+        const dist = fuelRecs[fuelRecs.length - 1].odo - fuelRecs[0].odo;
+        // Сумуємо літри всіх заправок після першої
+        const litersUsed = fuelRecs.slice(1).reduce((acc, r) => acc + Number(r.liters), 0);
+        if (dist > 0 && litersUsed > 0) {
+          const avgL100 = ((litersUsed / dist) * 100).toFixed(1);
+          badge.textContent = `⛽ ~${avgL100} л/100 км`;
+        } else {
+          badge.textContent = `⛽ — л/100 км`;
+        }
+      } else {
+        badge.textContent = `⛽ — л/100 км`;
+      }
+    }
+
+    function setExpensePeriod(period, btn) {
+      currentExpensePeriod = period;
+      document.querySelectorAll('.period-pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      calculateStats();
+    }
+
+    /* ==========================================================================
+       РЕНДЕР ІСТОРІЇ ПОДІЙ
+       ========================================================================== */
+    function setCategoryFilter(cat, btn) {
+      currentCategoryFilter = cat;
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const container = document.getElementById('logsContainer');
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      const filtered = [...appState.records]
+        .sort((a, b) => new Date(b.date) - new Date(a.date) || b.odo - a.odo)
+        .filter(r => {
+          if (currentCategoryFilter !== 'all' && r.category !== currentCategoryFilter) return false;
+          if (!query) return true;
+          const haystack = `${r.title} ${r.partCode || ''} ${r.notes || ''} ${r.fuelType || ''} ${r.odo}`.toLowerCase();
+          return haystack.includes(query);
+        });
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div style="text-align:center; padding:36px 16px; color:var(--text-secondary);">
+            <div style="font-size:34px; margin-bottom:8px;">📭</div>
+            <div style="font-weight:700; font-size:15px;">Записів не знайдено</div>
+            <div style="font-size:13px; margin-top:4px;">Натисніть «+ Додати запис в журнал» внизу екрану</div>
+          </div>
+        `;
+        return;
+      }
+
+      const catIcons = {
+        fuel: { emoji: '⛽', cls: 'cat-fuel' },
+        part: { emoji: '🔧', cls: 'cat-part' },
+        service: { emoji: '🛠️', cls: 'cat-service' },
+        other: { emoji: '📝', cls: 'cat-other' },
+        odo: { emoji: '📍', cls: 'cat-odo' }
+      };
+
+      container.innerHTML = filtered.map(rec => {
+        const iconInfo = catIcons[rec.category] || catIcons.other;
+        const costHtml = Number(rec.cost) > 0 ? `<div class="log-cost">${formatNum(rec.cost)} грн</div>` : '';
+        
+        let tagsHtml = `<span>📅 ${formatDateUA(rec.date)}</span>`;
+        if (rec.odo) tagsHtml += `<span class="log-tag">🛣️ ${formatNum(rec.odo)} км</span>`;
+        if (rec.category === 'fuel' && rec.liters) {
+          tagsHtml += `<span class="log-tag">${rec.liters} л${rec.pricePerLiter ? ` × ${rec.pricePerLiter} грн` : ''}</span>`;
+          if (rec.fullTank) tagsHtml += `<span class="log-tag" style="color:var(--accent-green);">Повний бак</span>`;
+        }
+        if (rec.partCode) {
+          tagsHtml += `<span class="log-tag">🏷️ ${escapeHtml(rec.partCode)}</span>`;
+        }
+
+        const notesHtml = rec.notes ? `<div class="log-notes">${escapeHtml(rec.notes)}</div>` : '';
+
+        return `
+          <div class="log-card">
+            <div class="log-icon ${iconInfo.cls}">${iconInfo.emoji}</div>
+            <div class="log-body">
+              <div class="log-top">
+                <div class="log-title">${escapeHtml(rec.title)}</div>
+                ${costHtml}
+              </div>
+              <div class="log-meta">${tagsHtml}</div>
+              ${notesHtml}
+              <div class="log-actions">
+                ${rec.category !== 'odo' ? `<button class="text-action-btn edit" onclick="editRecord('${rec.id}')">Редагувати</button>` : ''}
+                <button class="text-action-btn del" onclick="deleteRecord('${rec.id}')">Видалити</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ==========================================================================
+       РЕГЛАМЕНТ ТО ТА НАГАДУВАННЯ
+       ========================================================================== */
+    function renderReminders() {
+      const container = document.getElementById('remindersList');
+      const currentOdo = getCurrentOdometer();
+
+      if (!appState.reminders.length) {
+        container.innerHTML = `<div style="text-align:center; padding:20px; color:var(--text-secondary); font-size:13px;">Список регламентних робіт порожній. Додайте свій перший інтервал.</div>`;
+        return;
+      }
+
+      container.innerHTML = appState.reminders.map(rem => {
+        const passed = Math.max(0, currentOdo - rem.lastKm);
+        const remaining = rem.intervalKm - passed;
+        const pct = Math.min(100, Math.round((passed / rem.intervalKm) * 100));
+
+        let statusClass = 'status-ok';
+        let barColor = 'var(--accent-green)';
+        let statusText = `Залишилось ${formatNum(remaining)} км`;
+
+        if (remaining <= 0) {
+          statusClass = 'status-danger';
+          barColor = 'var(--accent-red)';
+          statusText = `Прострочено на ${formatNum(Math.abs(remaining))} км!`;
+        } else if (remaining <= 1000) {
+          statusClass = 'status-warn';
+          barColor = 'var(--accent-amber)';
+          statusText = `Скоро ТО: ${formatNum(remaining)} км`;
+        }
+
+        return `
+          <div class="reminder-card">
+            <div class="reminder-top">
+              <div class="reminder-name">${escapeHtml(rem.title)}</div>
+              <div class="reminder-status ${statusClass}">${statusText}</div>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${pct}%; background:${barColor};"></div>
+            </div>
+            <div class="reminder-meta">
+              <span>Заміна на ${formatNum(rem.lastKm)} км (кожні ${formatNum(rem.intervalKm)} км)</span>
+              <span style="display:flex; gap:10px;">
+                <button onclick="resetReminder('${rem.id}')" style="background:none;border:none;color:var(--accent-blue);font-weight:700;cursor:pointer;">Оновити ТО</button>
+                <button onclick="deleteReminder('${rem.id}')" style="background:none;border:none;color:var(--accent-red);font-weight:600;cursor:pointer;">✕</button>
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openReminderModal() {
+      document.getElementById('remTitleInput').value = '';
+      document.getElementById('remLastKmInput').value = getCurrentOdometer();
+      document.getElementById('remIntervalInput').value = '8000';
+      document.getElementById('reminderModal').classList.add('open');
+    }
+
+    function saveReminder() {
+      const title = document.getElementById('remTitleInput').value.trim();
+      const lastKm = Number(document.getElementById('remLastKmInput').value);
+      const intervalKm = Number(document.getElementById('remIntervalInput').value);
+
+      if (!title || !intervalKm) {
+        showToast('Вкажіть назву та інтервал у км');
+        return;
+      }
+
+      appState.reminders.push({
+        id: 'rem_' + Date.now(),
+        title,
+        lastKm: lastKm || getCurrentOdometer(),
+        intervalKm
+      });
+
+      saveState();
+      closeModal('reminderModal');
+      renderReminders();
+      showToast('Нагадування додано');
+    }
+
+    function resetReminder(id) {
+      const rem = appState.reminders.find(r => r.id === id);
+      if (!rem) return;
+      rem.lastKm = getCurrentOdometer();
+      saveState();
+      renderReminders();
+      showToast(`Інтервал «${rem.title}» оновлено`);
+    }
+
+    function deleteReminder(id) {
+      appState.reminders = appState.reminders.filter(r => r.id !== id);
+      saveState();
+      renderReminders();
+      showToast('Видалено з регламенту');
+    }
+
+    /* ==========================================================================
+       МОДАЛЬНІ ВІКНА: ДОДАВАННЯ / РЕДАГУВАННЯ ЗАПИСУ
+       ========================================================================== */
+    function openRecordModal(editRec = null) {
+      document.getElementById('editRecordId').value = editRec ? editRec.id : '';
+      document.getElementById('recordModalTitle').textContent = editRec ? 'Редагувати запис' : 'Новий запис';
+
+      // Заповнюємо список нагадувань ТО для прив'язки
+      const remSelect = document.getElementById('recLinkedReminder');
+      remSelect.innerHTML = `<option value="">— Не прив'язувати —</option>` +
+        appState.reminders.map(r => `<option value="${r.id}">${escapeHtml(r.title)}</option>`).join('');
+
+      if (editRec) {
+        selectRecordCategory(editRec.category);
+        document.getElementById('recDate').value = editRec.date;
+        document.getElementById('recOdo').value = editRec.odo || '';
+        document.getElementById('recNotes').value = editRec.notes || '';
+
+        if (editRec.category === 'fuel') {
+          document.getElementById('recFuelType').value = editRec.fuelType || 'Бензин А-95';
+          document.getElementById('recLiters').value = editRec.liters || '';
+          document.getElementById('recPricePerLiter').value = editRec.pricePerLiter || '';
+          document.getElementById('recCostFuel').value = editRec.cost || '';
+          document.getElementById('recFullTank').checked = !!editRec.fullTank;
+        } else {
+          document.getElementById('recTitle').value = editRec.title || '';
+          document.getElementById('recPartCode').value = editRec.partCode || '';
+          document.getElementById('recCostGeneral').value = editRec.cost || '';
+        }
+      } else {
+        selectRecordCategory('fuel');
+        document.getElementById('recDate').value = getOffsetDateStr(0);
+        document.getElementById('recOdo').value = getCurrentOdometer() || '';
+        document.getElementById('recLiters').value = '';
+        document.getElementById('recPricePerLiter').value = '';
+        document.getElementById('recCostFuel').value = '';
+        document.getElementById('recFullTank').checked = false;
+        document.getElementById('recTitle').value = '';
+        document.getElementById('recPartCode').value = '';
+        document.getElementById('recCostGeneral').value = '';
+        document.getElementById('recNotes').value = '';
+      }
+
+      document.getElementById('recordModal').classList.add('open');
+    }
+
+    function selectRecordCategory(cat) {
+      selectedRecordCategory = cat;
+      document.querySelectorAll('.cat-option').forEach(el => {
+        el.classList.toggle('active', el.dataset.cat === cat);
+      });
+
+      const isFuel = cat === 'fuel';
+      document.getElementById('fuelFields').classList.toggle('hidden', !isFuel);
+      document.getElementById('generalFields').classList.toggle('hidden', isFuel);
+      document.getElementById('serviceReminderLink').classList.toggle('hidden', cat !== 'service');
+
+      // Адаптуємо підказки під обрану категорію
+      const titleInput = document.getElementById('recTitle');
+      const codeInput = document.getElementById('recPartCode');
+      if (cat === 'part') {
+        document.getElementById('recTitleLabel').textContent = 'Яку деталь замінили';
+        titleInput.placeholder = 'Наприклад: Стійки стабілізатора';
+        document.getElementById('recPartCodeLabel').textContent = 'Бренд / Артикул';
+        codeInput.placeholder = 'Lemforder 35367 01';
+      } else if (cat === 'service') {
+        document.getElementById('recTitleLabel').textContent = 'Вид ТО або профілактики';
+        titleInput.placeholder = 'Наприклад: Заміна мастила, діагностика ходової';
+        document.getElementById('recPartCodeLabel').textContent = 'Витратники / СТО';
+        codeInput.placeholder = 'Castrol 5W-40';
+      } else if (cat === 'other') {
+        document.getElementById('recTitleLabel').textContent = 'Що зробили з авто';
+        titleInput.placeholder = 'Мийка, страховка ОСЦПВ, шиномонтаж...';
+        document.getElementById('recPartCodeLabel').textContent = 'Деталі (необовʼязково)';
+        codeInput.placeholder = 'Комплекс / Поліс';
+      }
+    }
+
+    function autoCalcFuelCost() {
+      const liters = parseFloat(document.getElementById('recLiters').value);
+      const price = parseFloat(document.getElementById('recPricePerLiter').value);
+      if (!isNaN(liters) && !isNaN(price)) {
+        document.getElementById('recCostFuel').value = Math.round(liters * price);
+      }
+    }
+
+    function saveRecord() {
+      const editId = document.getElementById('editRecordId').value;
+      const date = document.getElementById('recDate').value || getOffsetDateStr(0);
+      const odo = Number(document.getElementById('recOdo').value) || 0;
+      const notes = document.getElementById('recNotes').value.trim();
+
+      let recordObj = {
+        id: editId || ('rec_' + Date.now()),
+        category: selectedRecordCategory,
+        date,
+        odo,
+        notes
+      };
+
+      if (selectedRecordCategory === 'fuel') {
+        const fuelType = document.getElementById('recFuelType').value;
+        const liters = parseFloat(document.getElementById('recLiters').value) || 0;
+        const pricePerLiter = parseFloat(document.getElementById('recPricePerLiter').value) || 0;
+        const cost = parseFloat(document.getElementById('recCostFuel').value) || 0;
+        const fullTank = document.getElementById('recFullTank').checked;
+
+        recordObj.title = `Заправка • ${fuelType}`;
+        recordObj.fuelType = fuelType;
+        recordObj.liters = liters;
+        recordObj.pricePerLiter = pricePerLiter;
+        recordObj.cost = cost;
+        recordObj.fullTank = fullTank;
+      } else {
+        const title = document.getElementById('recTitle').value.trim();
+        if (!title) {
+          showToast('Введіть назву дії або деталі');
+          return;
+        }
+        recordObj.title = title;
+        recordObj.partCode = document.getElementById('recPartCode').value.trim();
+        recordObj.cost = parseFloat(document.getElementById('recCostGeneral').value) || 0;
+
+        // Якщо прив'язано до регламенту ТО — оновлюємо пробіг останньої заміни
+        const linkedRemId = document.getElementById('recLinkedReminder').value;
+        if (linkedRemId && odo > 0) {
+          const rem = appState.reminders.find(r => r.id === linkedRemId);
+          if (rem) rem.lastKm = odo;
+        }
+      }
+
+      if (editId) {
+        const idx = appState.records.findIndex(r => r.id === editId);
+        if (idx !== -1) appState.records[idx] = recordObj;
+      } else {
+        appState.records.push(recordObj);
+      }
+
+      saveState();
+      closeModal('recordModal');
+      refreshAll();
+      showToast(editId ? 'Запис оновлено' : 'Додано в журнал');
+    }
+
+    function editRecord(id) {
+      const rec = appState.records.find(r => r.id === id);
+      if (rec) openRecordModal(rec);
+    }
+
+    function deleteRecord(id) {
+      appState.records = appState.records.filter(r => r.id !== id);
+      saveState();
+      refreshAll();
+      showToast('Запис видалено');
+    }
+
+    /* ==========================================================================
+       ШВИДКЕ ОНОВЛЕННЯ ПРОБІГУ ТА ПРОФІЛЬ АВТО
+       ========================================================================== */
+    function openOdoModal() {
+      document.getElementById('quickOdoDate').value = getOffsetDateStr(0);
+      document.getElementById('quickOdoVal').value = getCurrentOdometer() || '';
+      document.getElementById('quickOdoNote').value = '';
+      document.getElementById('odoModal').classList.add('open');
+    }
+
+    function saveQuickOdo() {
+      const date = document.getElementById('quickOdoDate').value || getOffsetDateStr(0);
+      const odo = Number(document.getElementById('quickOdoVal').value);
+      const note = document.getElementById('quickOdoNote').value.trim();
+
+      if (!odo || odo <= 0) {
+        showToast('Введіть коректний пробіг');
+        return;
+      }
+
+      appState.records.push({
+        id: 'rec_' + Date.now(),
+        category: 'odo',
+        date,
+        odo,
+        title: 'Фіксація пробігу на одометрі',
+        cost: 0,
+        notes: note
+      });
+
+      saveState();
+      closeModal('odoModal');
+      refreshAll();
+      showToast('Пробіг оновлено');
+    }
+
+    function openCarModal() {
+      document.getElementById('carNameInput').value = appState.car.name || '';
+      document.getElementById('carYearInput').value = appState.car.year || '';
+      document.getElementById('carEngineInput').value = appState.car.engine || '';
+      document.getElementById('carVinInput').value = appState.car.vin || '';
+      document.getElementById('carModal').classList.add('open');
+    }
+
+    function saveCarProfile() {
+      appState.car.name = document.getElementById('carNameInput').value.trim() || 'Мій автомобіль';
+      appState.car.year = document.getElementById('carYearInput').value.trim();
+      appState.car.engine = document.getElementById('carEngineInput').value.trim();
+      appState.car.vin = document.getElementById('carVinInput').value.trim();
+
+      saveState();
+      renderCarHeader();
+      closeModal('carModal');
+      showToast('Профіль авто збережено');
+    }
+
+    function renderCarHeader() {
+      document.getElementById('displayCarName').textContent = appState.car.name;
+      const parts = [appState.car.year, appState.car.engine, appState.car.vin].filter(Boolean);
+      document.getElementById('displayCarDetails').textContent = parts.length
+        ? parts.join(' • ')
+        : 'Натисніть, щоб вказати марку та VIN';
+    }
+
+    /* ==========================================================================
+       ЕКСПОРТ / ІМПОРТ РЕЗЕРВНОЇ КОПІЇ ТА ОЧИЩЕННЯ ДАНИХ
+       ========================================================================== */
+    function exportBackup() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `avto-zhurnal-${getOffsetDateStr(0)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Резервну копію завантажено');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.records)) {
+            appState = parsed;
+            saveState();
+            refreshAll();
+            showToast('Дані успішно відновлено!');
+          } else {
+            showToast('Невірний формат файлу');
+          }
+        } catch (err) {
+          showToast('Помилка читання файлу');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    let confirmClearStep = false;
+    function clearDemoOrAllData() {
+      if (!confirmClearStep) {
+        confirmClearStep = true;
+        showToast('Натисніть ще раз для підтвердження очищення');
+        setTimeout(() => { confirmClearStep = false; }, 4000);
+        return;
+      }
+      appState.records = [];
+      appState.reminders = [];
+      saveState();
+      refreshAll();
+      confirmClearStep = false;
+      showToast('Усі записи очищено');
+    }
+
+    /* ==========================================================================
+       УПРАВЛІННЯ МОДАЛЬНИМИ ВІКНАМИ ТА СТАРТ ДОДАТКУ
+       ========================================================================== */
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function closeOnBackdrop(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+
+    function refreshAll() {
+      applyTheme();
+      renderCarHeader();
+      calculateStats();
+      renderLogs();
+      renderReminders();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      checkIosInstallBanner();
+      refreshAll();
+    });
+  </script>
+</body>
+</html>
